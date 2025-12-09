@@ -13,10 +13,14 @@ const io = new Server(server);
 
 app.use(express.static('public'));
 
-// OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+// OpenAI client (optional)
+const openaiApiKey = process.env.OPENAI_API_KEY;
+const openai = openaiApiKey
+  ? new OpenAI({ apiKey: openaiApiKey })
+  : null;
+if (!openai) {
+  console.log("OpenAI API key not found; bot responses are disabled.");
+}
 
 // DynamoDB client
 const db = new DynamoDBClient({
@@ -69,6 +73,15 @@ io.on('connection', (socket) => {
     // Handle bot
     const trimmed = message.trim();
     if (trimmed.startsWith("@bot")) {
+      if (!openai) {
+        const unavailableMessage = "Bot is currently unavailable (missing API key).";
+        io.emit("chat message", {
+          username: "dY- Bot",
+          message: unavailableMessage,
+        });
+        await saveMessage("dY- Bot", unavailableMessage);
+        return;
+      }
       const prompt = trimmed.replace(/@bot/i, "").trim();
 
       try {
